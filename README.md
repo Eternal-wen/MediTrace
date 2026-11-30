@@ -1,89 +1,80 @@
-# MediTrace 前端应用 v2
+# MediTrace | Medical Consumables Traceability Prototype
 
-这是一个用于区块链课程大作业展示的 **MediTrace 高值医疗耗材全生命周期追溯系统前端应用**。它不是单页分块 Demo，而是一个可以跳转的多页面模拟系统。
+> 高值医疗耗材全生命周期追溯课程项目 / A course-project prototype for medical consumable traceability.
 
-## 直接运行
+MediTrace 包含一个可直接演示的多页面前端（默认使用 Mock 数据），以及 Go 编写的 Hyperledger Fabric 链码源码。**仓库不包含完整的 HTTP 后端网关或可一键部署的 Fabric 网络。** 模拟操作不等于实际写入区块链。
 
-1. 解压压缩包。
-2. 双击打开 `index.html`。
-3. 登录页选择任意角色，点击进入系统。
-4. 默认使用“模拟数据模式”，不需要安装 Fabric、Docker、Go，也不需要队友后端在线。
+MediTrace contains a multi-page mock frontend and Go-based Hyperledger Fabric chaincode source. **A complete HTTP gateway and turnkey Fabric deployment are not included.** Mock operations do not submit on-chain transactions.
 
-推荐测试 UDI：
+## Features / 功能
 
-- `UDI2026042701`：Medtronic 冠脉药物洗脱支架，当前状态 `Stored`，可以做植入存证。
-- `UDI2026042702`：人工髋关节组件，当前状态 `In_Transit`，可以模拟转入医院。
-- `UDI2026042703`：乐普一次性腔镜吻合器，当前状态 `Implanted`，可以展示“已植入禁止再次流转”。
+- 医院、医保、监管、物流多角色模拟页面
+- UDI 耗材检索、流转、追溯时间线与审计记录
+- 植入存证与非法再次流转拦截的前端 Mock 演示
+- 合规评分及 CSV 导出；前端可切换 Mock / API 模式
+- Go 链码源码包含资产、流转、植入、事件及合规相关逻辑（真实运行需单独部署 Fabric）
 
-## 页面结构
+## Quick start / 前端运行
 
-- 登录页：模拟医院端、医保端、监管端、物流端角色进入。
-- 工作台首页：展示链上耗材统计、状态机、最近事件。
-- 耗材库：查看 UDI 列表、状态、Owner，并跳转追溯/流转/植入。
-- 追溯查询：输入或选择 UDI，展示详情、状态条和链上时间线。
-- 物流流转：模拟调用 `TransferAsset(id, newOwner)`。
-- 植入存证：模拟调用 `ImplantAsset(id)`，植入后状态变为 `Implanted` 并锁定。
-- 医保合规：展示 `GetHospitalComplianceScore(hospitalID)` 的评分和医保账期。
-- 审计记录：展示链上事件、异常拦截记录，并支持导出 CSV。
-- 接口配置：切换“模拟数据模式 / 后端 API 模式”。
+1. Clone or download the repository.
+2. Open `index.html` in a browser.
+3. Choose a role and enter the system; **Mock mode** is the default.
+4. No Fabric, Docker, Go or npm installation is required for the mock frontend.
 
-## 与后端对接
+| UDI | Mock status | Demo action |
+| --- | --- | --- |
+| `UDI2026042701` | `Stored` | Simulated implantation |
+| `UDI2026042702` | `In_Transit` | Simulated receipt by hospital |
+| `UDI2026042703` | `Implanted` | View blocked transfer |
 
-当前前端默认使用 Mock 数据。等队友后端准备好后，建议由后端同学在运行 Fabric 的电脑上启动一个 Node.js HTTP 网关，然后在本前端的“接口配置”页面切换到“对接后端 API”。
+## Architecture / 系统架构
 
-默认 API 约定如下：
+Browser (`index.html`, `js/`, `css/`)
 
-```text
-GET  /api/assets/:id
-POST /api/assets/:id/transfer
-POST /api/assets/:id/implant
-GET  /api/hospitals/:hospitalID/compliance
+- **Mock:** localStorage and `js/mock-data.js`; no blockchain calls.
+- **API:** calls an external HTTP gateway; **gateway is not included**.
+- **Chaincode:** Go source in `chaincode/`; requires a separate compatible Fabric network.
+
+The API mode expects endpoints such as `GET /api/assets/:id`, `POST /api/assets/:id/transfer`, `POST /api/assets/:id/implant`, `GET /api/hospitals/:hospitalID/compliance`. List view additionally expects `GET /api/assets`. Real services must enforce access controls and validate inputs.
+
+## Tests and CI / 测试与持续集成
+
+Node.js 20+ is required. The Fabric query adapter `src/fabric-connection.js` accepts an injected Gateway object so that tests can run **without a live Fabric network**.
+
+Run locally:
+
+```bash
+npm run ci
+# or separately:
+npm run check
+npm test
 ```
 
-示例请求：
+- `npm run check` validates JavaScript syntax.
+- `npm test` runs six mock-based unit tests covering query success, query and connection failures, and cleanup.
+- `.github/workflows/node-tests.yml` runs these checks on PRs and pushes to `main`.
 
-```text
-GET  /api/assets/UDI2026042701
-POST /api/assets/UDI2026042701/transfer  { "newOwner": "BUPT_Hospital" }
-POST /api/assets/UDI2026042701/implant   { "surgeryID": "SURG-20260506-021", "doctor": "张医生" }
-GET  /api/hospitals/BUPT_Hospital/compliance
+**Limitations:** These checks do not prove Fabric connectivity, Go chaincode correctness, or HTTP gateway integration. The existing `chaincode/smartcontract_test.go` references the Fabric asset-transfer sample and requires separate reconciliation.
+
+## Optional live Fabric integration / 可选真实联调
+
+The integration test requires Node.js 20+, `npm install`, a running compatible Hyperledger Fabric network, and credentials stored **only on your machine**.
+
+```bash
+npm install
+node test_connection.js
 ```
 
-## 重要说明
+Local files required: `connection-org1.json` (adjust hostnames), `admin_cert.pem` and `admin_private_key.sk` (never commit credentials). Existing local Fabric SDK compatibility must be checked separately.
 
-浏览器前端不要直接保存或引用 Fabric 私钥文件，例如 `admin_private_key.sk`。正确结构应该是：
+## Project scope / 项目边界
 
-```text
-浏览器前端
-  ↓ HTTP 请求
-Node.js 接口网关
-  ↓ Fabric Gateway / fabric-network SDK
-Hyperledger Fabric 网络
-```
+| Component | Status |
+| --- | --- |
+| Multi-page frontend | Mock demo available |
+| Go chaincode | Source present, deployment not CI-verified |
+| HTTP backend gateway | Not included |
+| Fabric query adapter | Six mocked unit tests |
+| Real Fabric end-to-end integration | Requires external environment |
 
-本应用的 Mock 模式只是为了你们先完成前端展示、截图、报告和答辩演示。真实联调时，只需要让后端 API 返回同样的数据字段即可。
-
-## 对应后端字段
-
-耗材对象字段请保持大小写一致：
-
-```json
-{
-  "ID": "UDI2026042701",
-  "name": "Medtronic 支架",
-  "manufacturer": "Medtronic",
-  "expiryDate": "2027-12-31",
-  "owner": "BUPT_Hospital",
-  "status": "Stored"
-}
-```
-
-状态值：
-
-```text
-In_Stock   待流转
-In_Transit 运输中
-Stored     已入库
-Implanted  已植入
-```
-
+This is a course prototype, not a production-grade medical/insurance system. Device names and records are illustrative. Contributors should accurately document individual contributions and verify rights to publish team-created work.
