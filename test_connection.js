@@ -3,6 +3,8 @@ const path = require('path');
 const fs = require('fs');
 
 async function main() {
+    let gateway;
+
     try {
         // 1. 获取连接配置
         const ccpPath = path.resolve(__dirname, 'connection-org1.json');
@@ -26,7 +28,7 @@ async function main() {
         };
 
         // 4. 创建网关并连接
-        const gateway = new Gateway();
+        gateway = new Gateway();
         await gateway.connect(ccp, {
             identity: identity,
             discovery: { enabled: false } // 必须改为 false，禁用动态发现
@@ -52,16 +54,22 @@ async function main() {
             throw error;
         }
 
-
-
-        // 7. 断开连接
-        await gateway.disconnect();
-
+    
     } catch (error) {
-        console.error(`*** 联调失败: ${error}`);
-        console.error('温馨提示：请检查 connection-org1.json 里的路径是否已改为你本地的绝对路径。');
-        process.exit(1);
+        console.error('*** 联调失败:', error);
+        process.exitCode = 1;
+    } finally {
+        if (gateway) {
+            try {
+                await gateway.disconnect();
+                console.log('*** Gateway 连接已清理');
+            } catch (disconnectError) {
+                console.error('*** Gateway 断开失败:', disconnectError);
+                process.exitCode = 1;
+            }
+        }
     }
 }
 
 main();
+
