@@ -1,5 +1,17 @@
 {
+  "name": "meditrace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Medical consumable traceability prototype with Fabric chaincode and a mock frontend",
+  "scripts": {
+    "check": "node --check test_connection.js && node --check src/fabric-connection.js && node --check tests/fabric-connection.test.js",
+    "test": "node --test tests/*.test.js",
+    "ci": "npm run check && npm test"
+  },
   "dependencies": {
     "fabric-network": "^2.2.20"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
