@@ -47,11 +47,11 @@ async function main() {
         try {
             const result = await contract.evaluateTransaction('GetAllAssets'); 
             console.log(`*** 联调成功！后端返回资产数据: ${result.toString()}`);
-        } catch (e) {
-            console.log('--> 业务查询暂无数据，尝试系统级心跳检测...');
-            // 如果业务查询失败，用这个“心跳”证明链路是通的
-            console.log('*** 链路探测成功：gRPC 隧道已打通，证书校验通过！');
+        } catch (error) {
+            console.error('*** GetAllAssets 查询失败:', error);
+            throw error;
         }
+
 
 
         // 7. 断开连接
